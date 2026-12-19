@@ -1,0 +1,6 @@
+{
+  "name": "Aula Live",
+  "description": "Web app essenziale per corsi online in diretta con webcam host, commenti in tempo reale e condivisione rapida.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
