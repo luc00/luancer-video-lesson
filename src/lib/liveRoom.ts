@@ -38,6 +38,12 @@ export const DEFAULT_ROOM_ID = 'corso-principale';
 export const MAX_COMMENT_LENGTH = 500;
 export const MAX_COMMENTS_STORED = 200;
 export const MAX_AUTHOR_LENGTH = 40;
+export const MAX_LESSON_TITLE_LENGTH = 100;
+
+export function sanitizeLessonTitle(raw: string | null | undefined): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/\s+/g, ' ').slice(0, MAX_LESSON_TITLE_LENGTH);
+}
 
 export function sanitizeRoomId(raw: string | null | undefined): string {
   if (!raw) return DEFAULT_ROOM_ID;

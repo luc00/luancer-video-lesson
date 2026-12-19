@@ -1,23 +1,33 @@
 import { AlertCircle, Radio, RotateCcw, Users } from 'lucide-react';
-import { formatViewerCount, type UserRole } from '../lib/liveRoom';
+import {
+  MAX_LESSON_TITLE_LENGTH,
+  formatViewerCount,
+  type UserRole,
+} from '../lib/liveRoom';
 
 interface OfflineStageProps {
   role: UserRole;
+  lessonTitle: string;
   viewerCount: number;
   isStarting: boolean;
   mediaError: string | null;
+  onLessonTitleChange: (title: string, immediate?: boolean) => void;
   onStartLive: () => void;
   onDismissError: () => void;
 }
 
 export function OfflineStage({
   role,
+  lessonTitle,
   viewerCount,
   isStarting,
   mediaError,
+  onLessonTitleChange,
   onStartLive,
   onDismissError,
 }: OfflineStageProps) {
+  const cleanTitle = lessonTitle.trim();
+
   return (
     <main className="flex flex-1 items-center justify-center bg-white px-4 py-14 sm:px-8">
       <section
@@ -39,6 +49,18 @@ export function OfflineStage({
           Offline
         </h1>
 
+        {role === 'student' && cleanTitle && (
+          <div className="mt-5 w-full max-w-sm">
+            <p className="text-xs font-medium text-[#74807A]">Prossima lezione</p>
+            <p
+              data-testid="offline-lesson-title"
+              className="mt-1 text-lg font-semibold leading-snug text-[#0F1412] text-balance"
+            >
+              {cleanTitle}
+            </p>
+          </div>
+        )}
+
         <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#5E6964] sm:text-base">
           {role === 'host'
             ? 'La diretta è spenta. Fotocamera e microfono sono disattivati finché non avvii la lezione.'
@@ -50,10 +72,31 @@ export function OfflineStage({
           <span className="font-mono tabular-nums">{formatViewerCount(viewerCount)}</span>
         </div>
 
+        {role === 'host' && (
+          <div className="mt-7 w-full max-w-sm text-left">
+            <label
+              htmlFor="offline-lesson-title-input"
+              className="mb-1.5 block text-xs font-medium text-[#434D48]"
+            >
+              Titolo della lezione
+            </label>
+            <input
+              id="offline-lesson-title-input"
+              type="text"
+              maxLength={MAX_LESSON_TITLE_LENGTH}
+              value={lessonTitle}
+              onChange={(event) => onLessonTitleChange(event.target.value, false)}
+              onBlur={(event) => onLessonTitleChange(event.target.value, true)}
+              placeholder="Es. Come strutturare la lezione"
+              className="min-h-11 w-full rounded-full border border-[#E3E9E6] bg-[#F7F9F8] px-4 py-2.5 text-sm text-[#0F1412] placeholder:text-[#7D8882] outline-none transition-colors focus:border-[#0F1412] focus:bg-white"
+            />
+          </div>
+        )}
+
         {role === 'host' && mediaError && (
           <div
             role="alert"
-            className="mt-7 flex w-full items-start gap-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-left text-sm text-[#991B1B]"
+            className="mt-6 flex w-full items-start gap-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-left text-sm text-[#991B1B]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" aria-hidden="true" />
             <div className="min-w-0 flex-1">
@@ -70,7 +113,7 @@ export function OfflineStage({
         )}
 
         {role === 'host' && (
-          <div className="mt-9 flex items-center gap-3">
+          <div className="mt-6 flex items-center gap-3">
             <button
               type="button"
               onClick={onStartLive}

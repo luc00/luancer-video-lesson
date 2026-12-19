@@ -36,6 +36,7 @@ interface RoomState {
   isLive: boolean;
   hostId: string | null;
   startedAt: number | null;
+  lessonTitle: string;
   clients: Map<string, ClientSession>;
   comments: CommentMessage[];
 }
@@ -55,6 +56,7 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const MAX_COMMENTS = 200;
 const MAX_COMMENT_LENGTH = 500;
 const MAX_AUTHOR_LENGTH = 40;
+const MAX_LESSON_TITLE_LENGTH = 100;
 const MIN_HOST_PASSWORD_LENGTH = 6;
 const MAX_HOST_PASSWORD_LENGTH = 128;
 const HOST_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -215,6 +217,11 @@ function sanitizeAuthor(raw: unknown, role: UserRole): string {
   return cleaned.length > 0 ? cleaned : role === 'host' ? 'Docente' : 'Studente';
 }
 
+function sanitizeLessonTitle(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/\s+/g, ' ').slice(0, MAX_LESSON_TITLE_LENGTH);
+}
+
 function getOrCreateRoom(roomId: string): RoomState {
   let room = rooms.get(roomId);
   if (!room) {
@@ -223,6 +230,7 @@ function getOrCreateRoom(roomId: string): RoomState {
       isLive: false,
       hostId: null,
       startedAt: null,
+      lessonTitle: '',
       clients: new Map(),
       comments: [],
     };
@@ -254,6 +262,7 @@ function broadcastPresence(room: RoomState): void {
     isLive: room.isLive,
     hostId: room.hostId,
     startedAt: room.startedAt,
+    lessonTitle: room.lessonTitle,
     viewerCount: room.clients.size,
   });
 }
@@ -266,6 +275,7 @@ function sendRoomState(room: RoomState, session: ClientSession): void {
     isLive: room.isLive,
     hostId: room.hostId,
     startedAt: room.startedAt,
+    lessonTitle: room.lessonTitle,
     viewerCount: room.clients.size,
     comments: room.comments,
     isHostAuthorized: session.isHostAuthorized,
@@ -544,6 +554,19 @@ async function startServer(): Promise<void> {
         return;
       }
 
+      if (type === 'lesson:title:set') {
+        if (!session.isHostAuthorized) {
+          sendJson(ws, {
+            type: 'error',
+            message: 'Solo l’host autorizzato può modificare il titolo della lezione.',
+          });
+          return;
+        }
+        room.lessonTitle = sanitizeLessonTitle(msg.lessonTitle);
+        broadcastPresence(room);
+        return;
+      }
+
       if (type === 'live:start') {
         if (!session.isHostAuthorized || session.role !== 'host') {
           sendJson(ws, {
@@ -551,6 +574,9 @@ async function startServer(): Promise<void> {
             message: 'Solo l’host autorizzato può avviare la diretta.',
           });
           return;
+        }
+        if (typeof msg.lessonTitle === 'string') {
+          room.lessonTitle = sanitizeLessonTitle(msg.lessonTitle);
         }
         room.isLive = true;
         room.hostId = session.id;

@@ -54,7 +54,7 @@ export default function App() {
       try {
         await navigator.share({
           title: 'Luancer and Co.',
-          text: 'Partecipa al corso online in diretta',
+          text: session.lessonTitle.trim() || 'Partecipa al corso online in diretta',
           url: shareUrl,
         });
         return;
@@ -80,7 +80,7 @@ export default function App() {
         setShareCopied(false);
       }, 2500);
     }
-  }, [session.roomId]);
+  }, [session.roomId, session.lessonTitle]);
 
   const effectiveRole = session.isHostAuthorized ? session.role : 'student';
 
@@ -103,9 +103,11 @@ export default function App() {
       {!session.isLive ? (
         <OfflineStage
           role={effectiveRole}
+          lessonTitle={session.lessonTitle}
           viewerCount={session.viewerCount}
           isStarting={session.isStarting}
           mediaError={session.mediaError}
+          onLessonTitleChange={session.updateLessonTitle}
           onStartLive={() => void session.startLive()}
           onDismissError={session.dismissError}
         />
@@ -115,12 +117,14 @@ export default function App() {
             <div className="min-w-0">
               <LiveStage
                 role={effectiveRole}
+                lessonTitle={session.lessonTitle}
                 stream={session.activeStream}
                 startedAt={session.startedAt}
                 viewerCount={session.viewerCount}
                 isMicMuted={session.isMicMuted}
                 isMirrored={session.isMirrored}
                 isRemoteMuted={session.isRemoteMuted}
+                onUpdateLessonTitle={session.updateLessonTitle}
                 onToggleMic={session.toggleMic}
                 onToggleMirror={session.toggleMirror}
                 onToggleRemoteMute={session.toggleRemoteMute}

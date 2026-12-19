@@ -11,13 +11,25 @@ import {
   getMediaErrorMessage,
   getRoomIdFromSearch,
   getWebSocketUrl,
+  MAX_LESSON_TITLE_LENGTH,
   sanitizeAuthorName,
+  sanitizeLessonTitle,
   sanitizeRoomId,
   stopMediaTracks,
   validateCommentText,
   validateHostPassword,
   type CommentMessage,
 } from './liveRoom';
+
+test('sanitizeLessonTitle trims spaces and enforces max length', () => {
+  assert.equal(sanitizeLessonTitle(null), '');
+  assert.equal(sanitizeLessonTitle('   '), '');
+  assert.equal(sanitizeLessonTitle('  Modulo   1: Introduzione  '), 'Modulo 1: Introduzione');
+  assert.equal(
+    sanitizeLessonTitle('a'.repeat(MAX_LESSON_TITLE_LENGTH + 25)).length,
+    MAX_LESSON_TITLE_LENGTH
+  );
+});
 
 test('sanitizeRoomId normalizes invalid strings and keeps valid slugs', () => {
   assert.equal(sanitizeRoomId(''), DEFAULT_ROOM_ID);

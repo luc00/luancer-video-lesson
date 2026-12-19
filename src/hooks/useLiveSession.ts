@@ -6,6 +6,7 @@ import {
   getRoomIdFromSearch,
   getWebSocketUrl,
   sanitizeAuthorName,
+  sanitizeLessonTitle,
   stopMediaTracks,
   type CommentMessage,
   type UserRole,
@@ -44,6 +45,7 @@ export function useLiveSession() {
   const [isLive, setIsLive] = useState(false);
   const [isHostBroadcasting, setIsHostBroadcasting] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [lessonTitle, setLessonTitle] = useState('');
   const [viewerCount, setViewerCount] = useState(1);
   const [comments, setComments] = useState<CommentMessage[]>([]);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -61,15 +63,18 @@ export function useLiveSession() {
   const hostIdRef = useRef<string | null>(null);
   const roleRef = useRef<UserRole>(role);
   const authorRef = useRef<string>(authorName);
+  const lessonTitleRef = useRef<string>(lessonTitle);
   const isHostBroadcastingRef = useRef<boolean>(isHostBroadcasting);
   const localStreamRef = useRef<MediaStream | null>(null);
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const studentPcRef = useRef<RTCPeerConnection | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const titleDebounceRef = useRef<number | null>(null);
   const unmountedRef = useRef(false);
 
   roleRef.current = role;
   authorRef.current = authorName;
+  lessonTitleRef.current = lessonTitle;
   isHostAuthorizedRef.current = isHostAuthorized;
   isHostBroadcastingRef.current = isHostBroadcasting;
 
@@ -262,6 +267,9 @@ export function useLiveSession() {
           const serverLive = Boolean(msg.isLive);
           setIsLive(serverLive);
           setStartedAt(typeof msg.startedAt === 'number' ? msg.startedAt : null);
+          if (typeof msg.lessonTitle === 'string') {
+            setLessonTitle(sanitizeLessonTitle(msg.lessonTitle));
+          }
           if (typeof msg.viewerCount === 'number') {
             setViewerCount(msg.viewerCount);
           }
@@ -301,6 +309,9 @@ export function useLiveSession() {
           const serverLive = Boolean(msg.isLive);
           setIsLive(serverLive);
           setStartedAt(typeof msg.startedAt === 'number' ? msg.startedAt : null);
+          if (typeof msg.lessonTitle === 'string') {
+            setLessonTitle(sanitizeLessonTitle(msg.lessonTitle));
+          }
           if (typeof msg.viewerCount === 'number') {
             setViewerCount(msg.viewerCount);
           }
@@ -406,6 +417,9 @@ export function useLiveSession() {
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
       }
+      if (titleDebounceRef.current !== null) {
+        window.clearTimeout(titleDebounceRef.current);
+      }
       releaseLocalMedia();
       closeStudentPeer();
       wsRef.current?.close();
@@ -489,6 +503,29 @@ export function useLiveSession() {
     }
   }, [releaseLocalMedia, sendWs]);
 
+  const updateLessonTitle = useCallback(
+    (nextTitle: string, immediate = false) => {
+      if (!isHostAuthorizedRef.current) return;
+      setLessonTitle(nextTitle);
+      if (titleDebounceRef.current !== null) {
+        window.clearTimeout(titleDebounceRef.current);
+        titleDebounceRef.current = null;
+      }
+      const sendUpdate = () => {
+        sendWs({
+          type: 'lesson:title:set',
+          lessonTitle: sanitizeLessonTitle(nextTitle),
+        });
+      };
+      if (immediate) {
+        sendUpdate();
+      } else {
+        titleDebounceRef.current = window.setTimeout(sendUpdate, 250);
+      }
+    },
+    [sendWs]
+  );
+
   const startLive = useCallback(async () => {
     if (!isHostAuthorizedRef.current || roleRef.current !== 'host' || isStarting) return;
     setMediaError(null);
@@ -523,13 +560,19 @@ export function useLiveSession() {
         return;
       }
 
+      if (titleDebounceRef.current !== null) {
+        window.clearTimeout(titleDebounceRef.current);
+        titleDebounceRef.current = null;
+      }
+      const safeTitle = sanitizeLessonTitle(lessonTitleRef.current);
+      setLessonTitle(safeTitle);
       localStreamRef.current = acquiredStream;
       setLocalStream(acquiredStream);
       setIsMicMuted(false);
       setIsHostBroadcasting(true);
       setIsLive(true);
       setStartedAt(Date.now());
-      sendWs({ type: 'live:start' });
+      sendWs({ type: 'live:start', lessonTitle: safeTitle });
     } catch (error) {
       stopMediaTracks(acquiredStream);
       setMediaError(getMediaErrorMessage(error));
@@ -603,6 +646,7 @@ export function useLiveSession() {
     authorName,
     isLive,
     startedAt,
+    lessonTitle,
     viewerCount,
     comments,
     activeStream,
@@ -615,6 +659,7 @@ export function useLiveSession() {
     authenticateHost,
     logoutHost,
     setAuthorName,
+    updateLessonTitle,
     startLive,
     stopLive,
     toggleMic,
